@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>CERAMIC BOBBIN — Pottery Kiln Rhythm Puzzle</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top HUD Bar -->
+    <header id="hud" class="hud hidden" aria-label="Game HUD">
+      <div class="hud-left">
+        <div class="hud-badge level-badge">
+          <span class="hud-label">CHAMBER</span>
+          <span id="hud-level" class="hud-value">1 / 5</span>
+        </div>
+        <div class="hud-badge hearts-badge" title="Protective Suit Integrity">
+          <span class="hud-label">HEAT SHIELD</span>
+          <div id="hud-hearts" class="hearts-row" aria-label="Health"></div>
+        </div>
+        <div class="hud-badge bobbins-badge">
+          <span class="hud-label">BOBBINS</span>
+          <span id="hud-bobbins" class="hud-value">0 / 2</span>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div id="spool-panel" class="spool-panel">
+          <div class="spool-icon" aria-hidden="true">
+            <div class="spool-flange"></div>
+            <div id="spool-core" class="spool-core"></div>
+            <div class="spool-flange"></div>
+          </div>
+          <div class="spool-meter-wrap">
+            <div class="spool-header">
+              <span class="hud-label">THREAD SPOOL</span>
+              <span id="hud-spool-pct" class="hud-value">100%</span>
+            </div>
+            <div class="meter-track">
+              <div id="hud-spool-bar" class="meter-fill spool-fill" style="width: 100%"></div>
+            </div>
+          </div>
+        </div>
+        <div id="low-thread-banner" class="low-thread-banner hidden">
+          LOW THREAD! 20% REMAINING
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div class="hud-badge score-badge">
+          <span class="hud-label">SCORE</span>
+          <span id="hud-score" class="hud-value">0</span>
+        </div>
+        <div class="hud-badge combo-badge">
+          <span class="hud-label">COMBO</span>
+          <span id="hud-combo" class="hud-value">x1</span>
+        </div>
+        <button id="btn-mute" class="icon-btn" type="button" title="Toggle Audio" aria-label="Toggle Audio">
+          <span id="mute-icon">🔊</span>
+        </button>
+        <button id="btn-pause-hud" class="icon-btn" type="button" title="Pause (Esc)" aria-label="Pause Game">
+          ❚❚
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Playable Canvas Stage -->
+    <main id="stage" class="stage">
+      <canvas id="game-canvas"></canvas>
+
+      <!-- Active Bobbin Rhythm & Tension Overlay HUD (shown when engaged or nearby) -->
+      <div id="winding-hud" class="winding-hud hidden">
+        <div class="winding-title-row">
+          <span id="winding-bobbin-name" class="winding-name">BOBBIN #1</span>
+          <span id="winding-pattern-name" class="winding-pattern">TRIANGLE SEAM</span>
+        </div>
+        <div class="rhythm-bar-container">
+          <div class="rhythm-zone-good"></div>
+          <div class="rhythm-zone-perfect"></div>
+          <div id="rhythm-cursor" class="rhythm-cursor"></div>
+        </div>
+        <div class="tension-row">
+          <span class="tension-label">TENSION</span>
+          <div class="tension-track">
+            <div id="tension-fill" class="tension-fill" style="width: 100%"></div>
+          </div>
+          <span id="winding-progress-text" class="winding-step-text">0 / 3</span>
+        </div>
+        <div class="winding-hint">
+          <kbd>SPACE</kbd> / <strong>WIND</strong> inside the gold window • <kbd>E</kbd> to step off
+        </div>
+      </div>
+
+      <!-- Contextual Prompt Toast -->
+      <div id="context-toast" class="context-toast hidden"></div>
+
+      <!-- Rating Popup (PERFECT / GOOD / MISS) -->
+      <div id="rating-popup" class="rating-popup hidden"></div>
+
+      <!-- Mobile Multi-Touch Controls -->
+      <div id="mobile-controls" class="mobile-controls hidden" aria-label="Touch Controls">
+        <div id="joystick-zone" class="joystick-zone">
+          <div class="joystick-base">
+            <div id="joystick-knob" class="joystick-knob"></div>
+          </div>
+          <span class="touch-tag">MOVE</span>
+        </div>
+
+        <div class="action-buttons-zone">
+          <button id="btn-touch-pause" class="touch-btn touch-btn-small" type="button" aria-label="Pause">
+            PAUSE
+          </button>
+          <div class="action-buttons-main">
+            <button id="btn-touch-interact" class="touch-btn touch-btn-interact" type="button" aria-label="Interact">
+              <span class="btn-main-label">INTERACT</span>
+              <span class="btn-sub-label">MOUNT / EXIT</span>
+            </button>
+            <button id="btn-touch-wind" class="touch-btn touch-btn-wind" type="button" aria-label="Wind Thread">
+              <span class="btn-main-label">WIND</span>
+              <span class="btn-sub-label">RHYTHM</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Start / Title Screen Overlay -->
+      <section id="screen-title" class="overlay-screen">
+        <div class="panel title-panel">
+          <div class="kiln-emblem" aria-hidden="true">
+            <div class="emblem-ring"></div>
+            <div class="emblem-bobbin"></div>
+          </div>
+          <p class="subtitle-eyebrow">ANCIENT POTTERY KILN WORKSHOP</p>
+          <h1 class="game-title">CERAMIC BOBBIN</h1>
+          <p class="title-story">
+            Trapped inside a blazing ceramic kiln, wind glazed thread around sacred bobbins
+            in rhythm before your spool runs dry. Track the rotating spotlight cone and
+            dodge erupting thermal floor cracks to unlock all 5 chambers.
+          </p>
+
+          <div class="controls-preview">
+            <div class="control-card">
+              <h3>DESKTOP</h3>
+              <ul>
+                <li><kbd>W A S D</kbd> / <kbd>Arrows</kbd> Move</li>
+                <li><kbd>E</kbd> Mount / Dismount Bobbin</li>
+                <li><kbd>Space</kbd> Wind Thread in Rhythm</li>
+                <li><kbd>Esc</kbd> Pause</li>
+              </ul>
+            </div>
+            <div class="control-card">
+              <h3>MOBILE / TOUCH</h3>
+              <ul>
+                <li><strong>Left Stick</strong> Smooth Movement</li>
+                <li><strong>INTERACT</strong> Mount / Exit Bobbin</li>
+                <li><strong>WIND</strong> Stitch on Beat</li>
+                <li><strong>Multi-Touch</strong> Move &amp; Wind together</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="title-actions">
+            <button id="btn-play" class="primary-btn" type="button">ENTER THE KILN</button>
+            <button id="btn-level-select" class="secondary-btn" type="button">SELECT CHAMBER</button>
+          </div>
+
+          <label class="touch-toggle-row">
+            <input id="chk-force-touch" type="checkbox" />
+            <span>Show On-Screen Touch Controls</span>
+          </label>
+        </div>
+      </section>
+
+      <!-- Level Select Overlay -->
+      <section id="screen-levels" class="overlay-screen hidden">
+        <div class="panel levels-panel">
+          <h2>SELECT KILN CHAMBER</h2>
+          <p class="panel-desc">Choose any chamber to test your winding rhythm and kiln navigation.</p>
+          <div id="level-grid" class="level-grid"></div>
+          <div class="panel-actions">
+            <button id="btn-levels-back" class="secondary-btn" type="button">BACK</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Chamber Intro Banner -->
+      <section id="screen-intro" class="overlay-screen hidden">
+        <div class="panel intro-panel">
+          <p id="intro-eyebrow" class="subtitle-eyebrow">CHAMBER 1 OF 5</p>
+          <h2 id="intro-title">THE FIRST SPOOL</h2>
+          <p id="intro-desc" class="panel-desc"></p>
+          <div id="intro-stats" class="intro-stats"></div>
+          <button id="btn-start-chamber" class="primary-btn" type="button">BEGIN WINDING</button>
+        </div>
+      </section>
+
+      <!-- Pause Overlay -->
+      <section id="screen-pause" class="overlay-screen hidden">
+        <div class="panel modal-panel">
+          <h2>KILN PAUSED</h2>
+          <p class="panel-desc">Take a breath away from the embers.</p>
+          <label class="touch-toggle-row">
+            <input id="chk-force-touch-pause" type="checkbox" />
+            <span>On-Screen Touch Controls</span>
+          </label>
+          <div class="panel-actions vertical">
+            <button id="btn-resume" class="primary-btn" type="button">RESUME</button>
+            <button id="btn-restart-pause" class="secondary-btn" type="button">RESTART CHAMBER</button>
+            <button id="btn-quit-menu" class="ghost-btn" type="button">MAIN MENU</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Chamber Complete Overlay -->
+      <section id="screen-win" class="overlay-screen hidden">
+        <div class="panel modal-panel">
+          <p id="win-eyebrow" class="subtitle-eyebrow">CHAMBER SEALED</p>
+          <h2 id="win-title">SEAM PATTERN COMPLETE!</h2>
+          <div id="win-stats" class="result-stats"></div>
+          <div class="panel-actions">
+            <button id="btn-next-level" class="primary-btn" type="button">NEXT CHAMBER</button>
+            <button id="btn-replay-win" class="secondary-btn" type="button">REPLAY</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Defeat Overlay -->
+      <section id="screen-lose" class="overlay-screen hidden">
+        <div class="panel modal-panel danger-panel">
+          <p class="subtitle-eyebrow">KILN HAZARD</p>
+          <h2 id="lose-title">SPOOL DEPLETED</h2>
+          <p id="lose-reason" class="panel-desc"></p>
+          <div id="lose-stats" class="result-stats"></div>
+          <div class="panel-actions">
+            <button id="btn-retry-lose" class="primary-btn" type="button">RETRY CHAMBER</button>
+            <button id="btn-lose-menu" class="secondary-btn" type="button">MAIN MENU</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Final Escape Victory Overlay -->
+      <section id="screen-escape" class="overlay-screen hidden">
+        <div class="panel modal-panel victory-panel">
+          <p class="subtitle-eyebrow">ALL 5 CHAMBERS COMPLETED</p>
+          <h2>YOU ESCAPED THE POTTERY KILN!</h2>
+          <p class="panel-desc">
+            Every ceramic bobbin gleams with unbroken glazed thread. The ancient kiln gate
+            unlatches into the cool night air.
+          </p>
+          <div id="escape-stats" class="result-stats"></div>
+          <div class="panel-actions">
+            <button id="btn-play-again" class="primary-btn" type="button">PLAY AGAIN</button>
+            <button id="btn-escape-menu" class="secondary-btn" type="button">MAIN MENU</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script defer src="src/audio.js"></script>
+  <script defer src="src/levels.js"></script>
+  <script defer src="src/input.js"></script>
+  <script defer src="src/renderer.js"></script>
+  <script defer src="src/game.js"></script>
+  <script defer src="src/main.js"></script>
+</body>
+</html>
