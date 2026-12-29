@@ -1,16 +1,17 @@
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 const startBtn = document.getElementById("startBtn");
+const retryBtn = document.getElementById("retryBtn");
 const overlay = document.getElementById("overlay");
 const scoreEl = document.getElementById("score");
 const comboEl = document.getElementById("combo");
 
 const LANES = 4;
 const LANE_WIDTH = canvas.width / LANES;
-const HIT_LINE_Y = canvas.height - 90;
-const NOTE_WIDTH = LANE_WIDTH - 24;
+const HIT_LINE_Y = canvas.height - 80;
+const NOTE_WIDTH = LANE_WIDTH - 40;
 const NOTE_HEIGHT = 22;
-const NOTE_SPEED = 320; // pixels per second
+const NOTE_SPEED = 300; // pixels per second in 960x540 logical space
 const KEYS = ["d", "f", "j", "k"];
 const LANE_COLORS = ["#38bdf8", "#a855f7", "#ec4899", "#22c55e"];
 
@@ -47,6 +48,14 @@ function playTone(freq, duration = 0.08) {
   gain.connect(audioCtx.destination);
   osc.start();
   osc.stop(audioCtx.currentTime + duration);
+}
+
+function getCanvasCoords(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: ((clientX - rect.left) / rect.width) * canvas.width,
+    y: ((clientY - rect.top) / rect.height) * canvas.height,
+  };
 }
 
 function resetGame() {
@@ -145,9 +154,9 @@ function draw() {
 
     // Key label at bottom
     ctx.fillStyle = keyStates[i] ? LANE_COLORS[i] : "#64748b";
-    ctx.font = "bold 18px system-ui, sans-serif";
+    ctx.font = "bold 20px system-ui, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(KEYS[i].toUpperCase(), x + LANE_WIDTH / 2, HIT_LINE_Y + 48);
+    ctx.fillText(KEYS[i].toUpperCase(), x + LANE_WIDTH / 2, HIT_LINE_Y + 44);
   }
 
   // Hit line
@@ -160,7 +169,7 @@ function draw() {
 
   // Notes
   for (const note of notes) {
-    const x = note.lane * LANE_WIDTH + 12;
+    const x = note.lane * LANE_WIDTH + 20;
     ctx.fillStyle = LANE_COLORS[note.lane];
     ctx.beginPath();
     ctx.roundRect(x, note.y, NOTE_WIDTH, NOTE_HEIGHT, 6);
@@ -170,9 +179,9 @@ function draw() {
   // Feedback text
   if (feedback.timer > 0) {
     ctx.fillStyle = feedback.color;
-    ctx.font = "bold 24px system-ui, sans-serif";
+    ctx.font = "bold 26px system-ui, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(feedback.text, canvas.width / 2, HIT_LINE_Y - 50);
+    ctx.fillText(feedback.text, canvas.width / 2, HIT_LINE_Y - 48);
   }
 }
 
@@ -197,6 +206,19 @@ function startGame() {
 }
 
 startBtn.addEventListener("click", startGame);
+retryBtn.addEventListener("click", startGame);
+
+canvas.addEventListener("pointerdown", (e) => {
+  if (!isRunning) return;
+  const { x } = getCanvasCoords(e.clientX, e.clientY);
+  const lane = Math.min(LANES - 1, Math.max(0, Math.floor(x / LANE_WIDTH)));
+  keyStates[lane] = true;
+  handleHit(lane);
+});
+
+window.addEventListener("pointerup", () => {
+  keyStates.fill(false);
+});
 
 window.addEventListener("keydown", (e) => {
   const key = e.key.toLowerCase();

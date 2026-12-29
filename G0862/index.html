@@ -17,16 +17,28 @@
         <span class="label">COMBO</span>
         <span id="combo">0</span>
       </div>
+      <div class="hud-actions">
+        <button id="retryBtn" type="button" class="retry-btn">Retry</button>
+      </div>
     </header>
 
     <div class="canvas-wrapper">
-      <canvas id="gameCanvas" width="480" height="640"></canvas>
+      <canvas id="gameCanvas" width="960" height="540"></canvas>
       <div id="overlay" class="overlay">
         <h1>NEON BEAT</h1>
-        <p>Press <strong>D</strong>, <strong>F</strong>, <strong>J</strong>, <strong>K</strong> when notes reach the hit line</p>
-        <button id="startBtn" type="button">Start Game</button>
+        <p class="instructions">
+          Press <strong>D</strong>, <strong>F</strong>, <strong>J</strong>, <strong>K</strong> or <strong>click/tap</strong> a lane when notes reach the hit line.
+        </p>
+        <div class="overlay-actions">
+          <button id="startBtn" type="button">Start Game</button>
+        </div>
       </div>
     </div>
+
+    <footer class="instruction-bar">
+      <span>Keys: <strong>D</strong> <strong>F</strong> <strong>J</strong> <strong>K</strong> or Tap Lanes</span>
+      <span>Press <strong>Retry</strong> anytime to restart</span>
+    </footer>
   </div>
 
   <script src="game.js"></script>
