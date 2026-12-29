@@ -5,6 +5,8 @@ const retryBtn = document.getElementById("retryBtn");
 const overlay = document.getElementById("overlay");
 const scoreEl = document.getElementById("score");
 const comboEl = document.getElementById("combo");
+const progressEl = document.getElementById("progress");
+const timeEl = document.getElementById("time");
 
 const LANES = 4;
 const LANE_WIDTH = canvas.width / LANES;
@@ -16,8 +18,10 @@ const KEYS = ["d", "f", "j", "k"];
 const LANE_COLORS = ["#38bdf8", "#a855f7", "#ec4899", "#22c55e"];
 
 let isRunning = false;
+let isLevelComplete = false;
 let animationId = null;
 let lastTime = 0;
+let elapsedTime = 0;
 let spawnTimer = 0;
 let score = 0;
 let combo = 0;
@@ -128,6 +132,8 @@ function getCanvasCoords(clientX, clientY) {
 function resetGame() {
   score = 0;
   combo = 0;
+  elapsedTime = 0;
+  isLevelComplete = false;
   notes = [];
   spawnTimer = 0;
   hasInteracted = false;
@@ -139,6 +145,12 @@ function resetGame() {
 function updateHUD() {
   scoreEl.textContent = score;
   comboEl.textContent = combo;
+  if (progressEl) {
+    progressEl.textContent = `${expectedSeamStep}/${LEVEL_1_SEAM_ORDER.length}`;
+  }
+  if (timeEl) {
+    timeEl.textContent = `${elapsedTime.toFixed(1)}s`;
+  }
 }
 
 function spawnNote() {
@@ -184,8 +196,11 @@ function handleHit(lane) {
 }
 
 function update(dt) {
+  if (isLevelComplete) return;
+  elapsedTime += dt;
   sceneTime += dt;
   spawnTimer += dt;
+  updateHUD();
   if (spawnTimer >= 0.55) {
     spawnTimer = 0;
     spawnNote();
@@ -430,6 +445,16 @@ function windThread(targetId = LEVEL_1_SEAM_ORDER[expectedSeamStep]) {
     timer: 0.9,
   };
   playTone(540 + expectedSeamStep * 60, 0.08);
+  if (expectedSeamStep === LEVEL_1_SEAM_ORDER.length) {
+    isLevelComplete = true;
+    isRunning = false;
+    if (animationId) {
+      cancelAnimationFrame(animationId);
+      animationId = null;
+    }
+    draw();
+    return true;
+  }
   if (!isRunning) draw();
   return true;
 }
