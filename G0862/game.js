@@ -495,7 +495,7 @@ function clearInputs() {
 }
 
 canvas.addEventListener("pointerdown", (e) => {
-  if (isPointerDown) return;
+  if (isPointerDown || isLevelComplete) return;
   isPointerDown = true;
   const { x, y } = getCanvasCoords(e.clientX, e.clientY);
   const hitObj = hitTestBobbinObject(x, y);
@@ -521,7 +521,9 @@ window.addEventListener("keydown", (e) => {
   }
   if (e.code === "Space" && !e.repeat) {
     e.preventDefault();
-    windThread();
+    if (!isLevelComplete) {
+      windThread();
+    }
     return;
   }
   const lane = KEYS.indexOf(key);
