@@ -25,6 +25,7 @@ let notes = [];
 let keyStates = [false, false, false, false];
 let feedback = { text: "", color: "#ffffff", timer: 0 };
 let hasInteracted = false;
+let isPointerDown = false;
 let sceneTime = 0;
 let threadSeamIndex = 0;
 const MAX_SEAMS = 5;
@@ -435,9 +436,12 @@ function windThread(targetId = LEVEL_1_SEAM_ORDER[expectedSeamStep]) {
 
 function clearInputs() {
   keyStates.fill(false);
+  isPointerDown = false;
 }
 
 canvas.addEventListener("pointerdown", (e) => {
+  if (isPointerDown) return;
+  isPointerDown = true;
   const { x, y } = getCanvasCoords(e.clientX, e.clientY);
   const hitObj = hitTestBobbinObject(x, y);
   if (hitObj) {
