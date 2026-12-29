@@ -513,6 +513,42 @@ function windThread(targetId = LEVEL_1_SEAM_ORDER[expectedSeamStep]) {
     return false;
   }
 
+  // Level 2-only rules: spotlight restriction & moving crack check
+  if (currentLevel === 2) {
+    const targetObj = bobbinObjects.find((o) => o.id === targetId);
+    if (targetObj) {
+      const spotX = canvas.width / 2 + Math.cos(spotlightAngle) * 240;
+      const spotY = canvas.height / 2 + Math.sin(spotlightAngle) * 140;
+      const distToSpot = Math.hypot(targetObj.x - spotX, targetObj.y - spotY);
+      if (distToSpot > 210) {
+        feedback = {
+          text: "OUTSIDE SPOTLIGHT",
+          reason: `Wait for the spotlight to illuminate "${targetId}".`,
+          color: "#f59e0b",
+          timer: 1.0,
+        };
+        playTone(260, 0.1);
+        if (!isRunning) draw();
+        return false;
+      }
+
+      const hitByCrack = cracks.some(
+        (c) => Math.hypot(targetObj.x - c.x, targetObj.y - c.y) < 48
+      );
+      if (hitByCrack) {
+        feedback = {
+          text: "CRACK INTERFERENCE",
+          reason: "A moving crack is blocking this seam!",
+          color: "#ef4444",
+          timer: 1.0,
+        };
+        playTone(200, 0.12);
+        if (!isRunning) draw();
+        return false;
+      }
+    }
+  }
+
   // Legal move: consume spool and advance seam order
   spoolRemaining -= 1;
   expectedSeamStep += 1;
