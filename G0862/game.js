@@ -236,7 +236,7 @@ function update(dt) {
   }
 
   if (currentLevel === 2) {
-    spotlightAngle += dt * 1.1;
+    spotlightAngle += dt * 0.75;
     for (const c of cracks) {
       c.x += c.vx * dt;
       c.y += c.vy * dt;
