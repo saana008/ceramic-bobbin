@@ -29,6 +29,10 @@ let sceneTime = 0;
 let threadSeamIndex = 0;
 const MAX_SEAMS = 5;
 
+const LEVEL_1_SEAM_ORDER = ["top-node", "spindle-thread", "bottom-node"];
+let expectedSeamStep = 0;
+let spoolRemaining = 10;
+
 const INITIAL_BOBBIN_OBJECTS = [
   {
     id: "top-node",
@@ -81,6 +85,8 @@ let bobbinObjects = [];
 function resetBobbinObjects() {
   bobbinObjects = INITIAL_BOBBIN_OBJECTS.map((obj) => ({ ...obj }));
   threadSeamIndex = 0;
+  expectedSeamStep = 0;
+  spoolRemaining = 10;
 }
 
 resetBobbinObjects();
@@ -328,6 +334,16 @@ function draw() {
     ctx.fillText(feedback.text, canvas.width / 2, HIT_LINE_Y - 48);
   }
 
+  // Level 1 Spool & Seam-Order HUD on canvas
+  const nextSeam =
+    expectedSeamStep < LEVEL_1_SEAM_ORDER.length
+      ? LEVEL_1_SEAM_ORDER[expectedSeamStep]
+      : "COMPLETE";
+  ctx.fillStyle = "rgba(226, 232, 240, 0.9)";
+  ctx.font = "600 14px system-ui, sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillText(`Level 1 | Spool: ${spoolRemaining} | Next Seam: ${nextSeam}`, 16, 26);
+
   // Short first-interaction hint
   if (isRunning && !hasInteracted) {
     ctx.fillStyle = "rgba(226, 232, 240, 0.85)";
@@ -375,11 +391,46 @@ function hitTestBobbinObject(x, y) {
   return null;
 }
 
-function windThread() {
-  threadSeamIndex = (threadSeamIndex + 1) % (MAX_SEAMS + 1);
+function windThread(targetId = LEVEL_1_SEAM_ORDER[expectedSeamStep]) {
   hasInteracted = true;
-  playTone(480 + threadSeamIndex * 45, 0.07);
+  if (spoolRemaining <= 0) {
+    feedback = { text: "OUT OF SPOOL", color: "#ef4444", timer: 0.8 };
+    playTone(220, 0.1);
+    if (!isRunning) draw();
+    return false;
+  }
+
+  const expectedId = LEVEL_1_SEAM_ORDER[expectedSeamStep];
+  if (expectedSeamStep >= LEVEL_1_SEAM_ORDER.length) {
+    feedback = { text: "LEVEL 1 COMPLETE!", color: "#22c55e", timer: 0.8 };
+    if (!isRunning) draw();
+    return false;
+  }
+
+  if (targetId !== expectedId) {
+    feedback = { text: "WRONG SEAM ORDER", color: "#f59e0b", timer: 0.8 };
+    playTone(240, 0.1);
+    if (!isRunning) draw();
+    return false;
+  }
+
+  // Legal move: consume spool and advance seam order
+  spoolRemaining -= 1;
+  expectedSeamStep += 1;
+  threadSeamIndex = Math.min(MAX_SEAMS, threadSeamIndex + 1);
+  score += 150;
+  updateHUD();
+  feedback = {
+    text:
+      expectedSeamStep === LEVEL_1_SEAM_ORDER.length
+        ? "LEVEL 1 COMPLETE!"
+        : `LEGAL MOVE! SEAM ${expectedSeamStep}/${LEVEL_1_SEAM_ORDER.length}`,
+    color: "#22c55e",
+    timer: 0.9,
+  };
+  playTone(540 + expectedSeamStep * 60, 0.08);
   if (!isRunning) draw();
+  return true;
 }
 
 function clearInputs() {
@@ -391,7 +442,7 @@ canvas.addEventListener("pointerdown", (e) => {
   const hitObj = hitTestBobbinObject(x, y);
   if (hitObj) {
     hitObj.state = hitObj.state === "active" ? "idle" : "active";
-    windThread();
+    windThread(hitObj.id);
   }
   if (!isRunning) return;
   hasInteracted = true;
