@@ -27,6 +27,61 @@ let feedback = { text: "", color: "#ffffff", timer: 0 };
 let hasInteracted = false;
 let sceneTime = 0;
 
+const INITIAL_BOBBIN_OBJECTS = [
+  {
+    id: "top-node",
+    shape: "ellipse",
+    x: canvas.width - 135,
+    y: canvas.height - 210,
+    rx: 42,
+    ry: 12,
+    state: "idle",
+    color: "#d97706",
+    activeColor: "#fbbf24",
+  },
+  {
+    id: "spindle-thread",
+    shape: "rect",
+    x: canvas.width - 153,
+    y: canvas.height - 192,
+    width: 36,
+    height: 79,
+    state: "idle",
+    color: "#38bdf8",
+    activeColor: "#7dd3fc",
+  },
+  {
+    id: "bottom-node",
+    shape: "ellipse",
+    x: canvas.width - 135,
+    y: canvas.height - 95,
+    rx: 42,
+    ry: 12,
+    state: "idle",
+    color: "#d97706",
+    activeColor: "#fbbf24",
+  },
+  {
+    id: "ceramic-pot",
+    shape: "ellipse",
+    x: 214,
+    y: canvas.height - 86,
+    rx: 14,
+    ry: 18,
+    state: "idle",
+    color: "#c27d5a",
+    activeColor: "#fb923c",
+  },
+];
+
+let bobbinObjects = [];
+
+function resetBobbinObjects() {
+  bobbinObjects = INITIAL_BOBBIN_OBJECTS.map((obj) => ({ ...obj }));
+}
+
+resetBobbinObjects();
+
 let audioCtx = null;
 
 function playTone(freq, duration = 0.08) {
@@ -67,6 +122,7 @@ function resetGame() {
   spawnTimer = 0;
   hasInteracted = false;
   feedback = { text: "", color: "#ffffff", timer: 0 };
+  resetBobbinObjects();
   updateHUD();
 }
 
@@ -176,14 +232,6 @@ function drawKilnScene() {
   ctx.closePath();
   ctx.fill();
 
-  // Ceramic pots next to kiln
-  ctx.fillStyle = "#c27d5a";
-  ctx.beginPath();
-  ctx.ellipse(kilnX + kilnW + 26, canvas.height - 86, 14, 18, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#a36243";
-  ctx.fillRect(kilnX + kilnW + 18, canvas.height - 108, 16, 8);
-
   // --- Right: Two-Node Bobbin ---
   const bobX = canvas.width - 135;
   const bobTopY = canvas.height - 210;
@@ -193,20 +241,19 @@ function drawKilnScene() {
   ctx.fillStyle = "#94a3b8";
   ctx.fillRect(bobX - 8, bobTopY, 16, bobBotY - bobTopY);
 
-  // Wound thread mass on spindle
-  ctx.fillStyle = "#38bdf8";
-  ctx.beginPath();
-  ctx.roundRect(bobX - 18, bobTopY + 18, 36, bobBotY - bobTopY - 36, 8);
-  ctx.fill();
-
-  // Top & Bottom Bobbin Nodes (two-node bobbin)
-  ctx.fillStyle = "#d97706";
-  ctx.beginPath();
-  ctx.ellipse(bobX, bobTopY, 42, 12, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.ellipse(bobX, bobBotY, 42, 12, 0, 0, Math.PI * 2);
-  ctx.fill();
+  // Interactive bobbin & ceramic objects (with position, shape, state)
+  for (const obj of bobbinObjects) {
+    ctx.fillStyle = obj.state === "active" ? obj.activeColor : obj.color;
+    if (obj.shape === "ellipse") {
+      ctx.beginPath();
+      ctx.ellipse(obj.x, obj.y, obj.rx, obj.ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (obj.shape === "rect") {
+      ctx.beginPath();
+      ctx.roundRect(obj.x, obj.y, obj.width, obj.height, 8);
+      ctx.fill();
+    }
+  }
 
   // --- Thread connecting Kiln area to Two-Node Bobbin ---
   ctx.strokeStyle = "#7dd3fc";
@@ -298,10 +345,31 @@ function startGame() {
 startBtn.addEventListener("click", startGame);
 retryBtn.addEventListener("click", startGame);
 
+function hitTestBobbinObject(x, y) {
+  for (const obj of bobbinObjects) {
+    if (obj.shape === "ellipse") {
+      const dx = (x - obj.x) / obj.rx;
+      const dy = (y - obj.y) / obj.ry;
+      if (dx * dx + dy * dy <= 1) return obj;
+    } else if (obj.shape === "rect") {
+      if (x >= obj.x && x <= obj.x + obj.width && y >= obj.y && y <= obj.y + obj.height) {
+        return obj;
+      }
+    }
+  }
+  return null;
+}
+
 canvas.addEventListener("pointerdown", (e) => {
+  const { x, y } = getCanvasCoords(e.clientX, e.clientY);
+  const hitObj = hitTestBobbinObject(x, y);
+  if (hitObj) {
+    hitObj.state = hitObj.state === "active" ? "idle" : "active";
+    playTone(hitObj.state === "active" ? 660 : 440, 0.06);
+    if (!isRunning) draw();
+  }
   if (!isRunning) return;
   hasInteracted = true;
-  const { x } = getCanvasCoords(e.clientX, e.clientY);
   const lane = Math.min(LANES - 1, Math.max(0, Math.floor(x / LANE_WIDTH)));
   keyStates[lane] = true;
   handleHit(lane);
