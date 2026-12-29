@@ -24,6 +24,8 @@ let combo = 0;
 let notes = [];
 let keyStates = [false, false, false, false];
 let feedback = { text: "", color: "#ffffff", timer: 0 };
+let hasInteracted = false;
+let sceneTime = 0;
 
 let audioCtx = null;
 
@@ -63,6 +65,7 @@ function resetGame() {
   combo = 0;
   notes = [];
   spawnTimer = 0;
+  hasInteracted = false;
   feedback = { text: "", color: "#ffffff", timer: 0 };
   updateHUD();
 }
@@ -115,6 +118,7 @@ function handleHit(lane) {
 }
 
 function update(dt) {
+  sceneTime += dt;
   spawnTimer += dt;
   if (spawnTimer >= 0.55) {
     spawnTimer = 0;
@@ -136,8 +140,86 @@ function update(dt) {
   }
 }
 
+function drawKilnScene() {
+  // Subtle workshop floor
+  ctx.fillStyle = "#16192b";
+  ctx.fillRect(0, canvas.height - 70, canvas.width, 70);
+
+  // --- Left: Ceramic Kiln ---
+  const kilnX = 48;
+  const kilnY = canvas.height - 230;
+  const kilnW = 140;
+  const kilnH = 160;
+
+  // Kiln chimney
+  ctx.fillStyle = "#5c3a2e";
+  ctx.fillRect(kilnX + 48, kilnY - 55, 44, 60);
+  ctx.fillStyle = "#7c4d3a";
+  ctx.fillRect(kilnX + 42, kilnY - 62, 56, 12);
+
+  // Kiln dome & body
+  ctx.fillStyle = "#8c4a32";
+  ctx.beginPath();
+  ctx.arc(kilnX + kilnW / 2, kilnY + 40, kilnW / 2, Math.PI, 0);
+  ctx.lineTo(kilnX + kilnW, kilnY + kilnH);
+  ctx.lineTo(kilnX, kilnY + kilnH);
+  ctx.closePath();
+  ctx.fill();
+
+  // Kiln firebox arch with warm ember glow
+  const glow = 0.65 + 0.2 * Math.sin(sceneTime * 3);
+  ctx.fillStyle = `rgba(251, 146, 60, ${glow})`;
+  ctx.beginPath();
+  ctx.arc(kilnX + kilnW / 2, kilnY + kilnH - 42, 28, Math.PI, 0);
+  ctx.lineTo(kilnX + kilnW / 2 + 28, kilnY + kilnH);
+  ctx.lineTo(kilnX + kilnW / 2 - 28, kilnY + kilnH);
+  ctx.closePath();
+  ctx.fill();
+
+  // Ceramic pots next to kiln
+  ctx.fillStyle = "#c27d5a";
+  ctx.beginPath();
+  ctx.ellipse(kilnX + kilnW + 26, canvas.height - 86, 14, 18, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#a36243";
+  ctx.fillRect(kilnX + kilnW + 18, canvas.height - 108, 16, 8);
+
+  // --- Right: Two-Node Bobbin ---
+  const bobX = canvas.width - 135;
+  const bobTopY = canvas.height - 210;
+  const bobBotY = canvas.height - 95;
+
+  // Central spindle
+  ctx.fillStyle = "#94a3b8";
+  ctx.fillRect(bobX - 8, bobTopY, 16, bobBotY - bobTopY);
+
+  // Wound thread mass on spindle
+  ctx.fillStyle = "#38bdf8";
+  ctx.beginPath();
+  ctx.roundRect(bobX - 18, bobTopY + 18, 36, bobBotY - bobTopY - 36, 8);
+  ctx.fill();
+
+  // Top & Bottom Bobbin Nodes (two-node bobbin)
+  ctx.fillStyle = "#d97706";
+  ctx.beginPath();
+  ctx.ellipse(bobX, bobTopY, 42, 12, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(bobX, bobBotY, 42, 12, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // --- Thread connecting Kiln area to Two-Node Bobbin ---
+  ctx.strokeStyle = "#7dd3fc";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(kilnX + kilnW + 26, canvas.height - 104);
+  ctx.quadraticCurveTo(canvas.width / 2, canvas.height - 260, bobX - 16, bobTopY + 45);
+  ctx.stroke();
+}
+
 function draw() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
+  drawKilnScene();
 
   // Draw lanes
   for (let i = 0; i < LANES; i++) {
@@ -183,6 +265,14 @@ function draw() {
     ctx.textAlign = "center";
     ctx.fillText(feedback.text, canvas.width / 2, HIT_LINE_Y - 48);
   }
+
+  // Short first-interaction hint
+  if (isRunning && !hasInteracted) {
+    ctx.fillStyle = "rgba(226, 232, 240, 0.85)";
+    ctx.font = "600 16px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("Tap a lane or press D F J K to hit the notes!", canvas.width / 2, 42);
+  }
 }
 
 function gameLoop(timestamp) {
@@ -210,6 +300,7 @@ retryBtn.addEventListener("click", startGame);
 
 canvas.addEventListener("pointerdown", (e) => {
   if (!isRunning) return;
+  hasInteracted = true;
   const { x } = getCanvasCoords(e.clientX, e.clientY);
   const lane = Math.min(LANES - 1, Math.max(0, Math.floor(x / LANE_WIDTH)));
   keyStates[lane] = true;
@@ -226,6 +317,7 @@ window.addEventListener("keydown", (e) => {
   if (lane !== -1 && !e.repeat) {
     keyStates[lane] = true;
     if (isRunning) {
+      hasInteracted = true;
       handleHit(lane);
     }
   }
