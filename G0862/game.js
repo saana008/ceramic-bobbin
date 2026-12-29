@@ -26,6 +26,8 @@ let keyStates = [false, false, false, false];
 let feedback = { text: "", color: "#ffffff", timer: 0 };
 let hasInteracted = false;
 let sceneTime = 0;
+let threadSeamIndex = 0;
+const MAX_SEAMS = 5;
 
 const INITIAL_BOBBIN_OBJECTS = [
   {
@@ -78,6 +80,7 @@ let bobbinObjects = [];
 
 function resetBobbinObjects() {
   bobbinObjects = INITIAL_BOBBIN_OBJECTS.map((obj) => ({ ...obj }));
+  threadSeamIndex = 0;
 }
 
 resetBobbinObjects();
@@ -256,12 +259,24 @@ function drawKilnScene() {
   }
 
   // --- Thread connecting Kiln area to Two-Node Bobbin ---
+  const seamOffset = (threadSeamIndex / MAX_SEAMS) * 56;
   ctx.strokeStyle = "#7dd3fc";
   ctx.lineWidth = 2.5;
   ctx.beginPath();
   ctx.moveTo(kilnX + kilnW + 26, canvas.height - 104);
-  ctx.quadraticCurveTo(canvas.width / 2, canvas.height - 260, bobX - 16, bobTopY + 45);
+  ctx.quadraticCurveTo(canvas.width / 2, canvas.height - 260, bobX - 16, bobTopY + 26 + seamOffset);
   ctx.stroke();
+
+  // Draw wound seam rings on spindle
+  ctx.strokeStyle = "#e0f2fe";
+  ctx.lineWidth = 2;
+  for (let s = 0; s < threadSeamIndex; s++) {
+    const sy = bobTopY + 26 + (s / MAX_SEAMS) * 56;
+    ctx.beginPath();
+    ctx.moveTo(bobX - 18, sy);
+    ctx.lineTo(bobX + 18, sy);
+    ctx.stroke();
+  }
 }
 
 function draw() {
@@ -360,13 +375,23 @@ function hitTestBobbinObject(x, y) {
   return null;
 }
 
+function windThread() {
+  threadSeamIndex = (threadSeamIndex + 1) % (MAX_SEAMS + 1);
+  hasInteracted = true;
+  playTone(480 + threadSeamIndex * 45, 0.07);
+  if (!isRunning) draw();
+}
+
+function clearInputs() {
+  keyStates.fill(false);
+}
+
 canvas.addEventListener("pointerdown", (e) => {
   const { x, y } = getCanvasCoords(e.clientX, e.clientY);
   const hitObj = hitTestBobbinObject(x, y);
   if (hitObj) {
     hitObj.state = hitObj.state === "active" ? "idle" : "active";
-    playTone(hitObj.state === "active" ? 660 : 440, 0.06);
-    if (!isRunning) draw();
+    windThread();
   }
   if (!isRunning) return;
   hasInteracted = true;
@@ -375,11 +400,15 @@ canvas.addEventListener("pointerdown", (e) => {
   handleHit(lane);
 });
 
-window.addEventListener("pointerup", () => {
-  keyStates.fill(false);
-});
+window.addEventListener("pointerup", clearInputs);
+window.addEventListener("blur", clearInputs);
 
 window.addEventListener("keydown", (e) => {
+  if (e.code === "Space" && !e.repeat) {
+    e.preventDefault();
+    windThread();
+    return;
+  }
   const key = e.key.toLowerCase();
   const lane = KEYS.indexOf(key);
   if (lane !== -1 && !e.repeat) {
