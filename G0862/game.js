@@ -2,6 +2,7 @@ const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 const startBtn = document.getElementById("startBtn");
 const retryBtn = document.getElementById("retryBtn");
+const level2Btn = document.getElementById("level2Btn");
 const overlay = document.getElementById("overlay");
 const scoreEl = document.getElementById("score");
 const comboEl = document.getElementById("combo");
@@ -35,8 +36,11 @@ let threadSeamIndex = 0;
 const MAX_SEAMS = 5;
 
 const LEVEL_1_SEAM_ORDER = ["top-node", "spindle-thread", "bottom-node"];
+let currentLevel = 1;
 let expectedSeamStep = 0;
 let spoolRemaining = 10;
+let spotlightAngle = 0;
+let cracks = [];
 
 const INITIAL_BOBBIN_OBJECTS = [
   {
@@ -92,6 +96,15 @@ function resetBobbinObjects() {
   threadSeamIndex = 0;
   expectedSeamStep = 0;
   spoolRemaining = 10;
+  spotlightAngle = 0;
+  cracks =
+    currentLevel === 2
+      ? [
+          { x: 220, y: 180, vx: 65, vy: 40, length: 55, angle: 0.4 },
+          { x: 540, y: 320, vx: -55, vy: 50, length: 65, angle: -0.6 },
+          { x: 720, y: 140, vx: 45, vy: -60, length: 50, angle: 0.9 },
+        ]
+      : [];
 }
 
 resetBobbinObjects();
@@ -218,6 +231,16 @@ function update(dt) {
 
   if (feedback.timer > 0) {
     feedback.timer -= dt;
+  }
+
+  if (currentLevel === 2) {
+    spotlightAngle += dt * 1.1;
+    for (const c of cracks) {
+      c.x += c.vx * dt;
+      c.y += c.vy * dt;
+      if (c.x < 40 || c.x > canvas.width - 40) c.vx *= -1;
+      if (c.y < 60 || c.y > canvas.height - 60) c.vy *= -1;
+    }
   }
 }
 
@@ -355,7 +378,34 @@ function draw() {
     }
   }
 
-  // Level 1 Spool & Seam-Order HUD on canvas
+  // Level 2: Moving cracks, rotating spotlight & limited visibility
+  if (currentLevel === 2) {
+    for (const c of cracks) {
+      ctx.save();
+      ctx.translate(c.x, c.y);
+      ctx.rotate(c.angle);
+      ctx.strokeStyle = "#f97316";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(-c.length / 2, 0);
+      ctx.lineTo(-c.length / 6, -8);
+      ctx.lineTo(c.length / 6, 8);
+      ctx.lineTo(c.length / 2, 0);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Limited visibility mask with rotating spotlight cutout
+    const spotX = canvas.width / 2 + Math.cos(spotlightAngle) * 240;
+    const spotY = canvas.height / 2 + Math.sin(spotlightAngle) * 140;
+    const grad = ctx.createRadialGradient(spotX, spotY, 55, spotX, spotY, 210);
+    grad.addColorStop(0, "rgba(5, 7, 15, 0)");
+    grad.addColorStop(1, "rgba(5, 7, 15, 0.88)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+
+  // Level Spool & Seam-Order HUD on canvas
   const nextSeam =
     expectedSeamStep < LEVEL_1_SEAM_ORDER.length
       ? LEVEL_1_SEAM_ORDER[expectedSeamStep]
@@ -363,7 +413,7 @@ function draw() {
   ctx.fillStyle = "rgba(226, 232, 240, 0.9)";
   ctx.font = "600 14px system-ui, sans-serif";
   ctx.textAlign = "left";
-  ctx.fillText(`Level 1 | Spool: ${spoolRemaining} | Next Seam: ${nextSeam}`, 16, 26);
+  ctx.fillText(`Level ${currentLevel} | Spool: ${spoolRemaining} | Next Seam: ${nextSeam}`, 16, 26);
 
   // Short first-interaction hint
   if (isRunning && !hasInteracted) {
@@ -396,6 +446,13 @@ function startGame() {
 
 startBtn.addEventListener("click", startGame);
 retryBtn.addEventListener("click", startGame);
+if (level2Btn) {
+  level2Btn.addEventListener("click", () => {
+    currentLevel = currentLevel === 1 ? 2 : 1;
+    level2Btn.textContent = currentLevel === 2 ? "Level 1" : "Level 2";
+    startGame();
+  });
+}
 
 function hitTestBobbinObject(x, y) {
   for (const obj of bobbinObjects) {
