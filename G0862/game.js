@@ -504,23 +504,33 @@ function hitTestBobbinObject(x, y) {
   return null;
 }
 
+function finishAttempt(won, title, reason) {
+  if (isLevelComplete) return;
+  isLevelComplete = true;
+  isRunning = false;
+  if (animationId) {
+    cancelAnimationFrame(animationId);
+    animationId = null;
+  }
+  feedback = {
+    text: title,
+    reason,
+    color: won ? "#22c55e" : "#ef4444",
+    timer: 1.5,
+  };
+  playTone(won ? 660 : 210, 0.14);
+  draw();
+}
+
 function windThread(targetId = LEVEL_1_SEAM_ORDER[expectedSeamStep]) {
+  if (isLevelComplete) return false;
   hasInteracted = true;
   if (spoolRemaining <= 0) {
-    feedback = {
-      text: "LEVEL 1 FAILED",
-      reason: "Out of spool before completing all seams. Press R or Retry.",
-      color: "#ef4444",
-      timer: 1.5,
-    };
-    isLevelComplete = true;
-    isRunning = false;
-    if (animationId) {
-      cancelAnimationFrame(animationId);
-      animationId = null;
-    }
-    playTone(220, 0.12);
-    draw();
+    finishAttempt(
+      false,
+      `LEVEL ${currentLevel} FAILED`,
+      "Out of spool before completing all seams. Press R or Retry."
+    );
     return false;
   }
 
@@ -616,13 +626,22 @@ function windThread(targetId = LEVEL_1_SEAM_ORDER[expectedSeamStep]) {
   };
   playTone(540 + expectedSeamStep * 60, 0.08);
   if (expectedSeamStep === LEVEL_1_SEAM_ORDER.length) {
-    isLevelComplete = true;
-    isRunning = false;
-    if (animationId) {
-      cancelAnimationFrame(animationId);
-      animationId = null;
+    const allGoalsMet =
+      spoolRemaining >= 0 &&
+      (currentLevel === 1 || thermalHazard.phase !== "active");
+    if (allGoalsMet) {
+      finishAttempt(
+        true,
+        `LEVEL ${currentLevel} COMPLETE!`,
+        `All ${LEVEL_1_SEAM_ORDER.length} seams wound with ${spoolRemaining} spool left! Press R or Retry.`
+      );
+    } else {
+      finishAttempt(
+        false,
+        `LEVEL ${currentLevel} FAILED`,
+        "Thermal crack hazard active on final seam. Press R or Retry."
+      );
     }
-    draw();
     return true;
   }
   if (!isRunning) draw();
