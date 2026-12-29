@@ -42,6 +42,10 @@ let spoolRemaining = 10;
 let spotlightAngle = 0;
 let cracks = [];
 let thermalHazard = { phase: "idle", timer: 0 };
+let windAnimTimer = 0;
+const prefersReducedMotion =
+  window.matchMedia &&
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const INITIAL_BOBBIN_OBJECTS = [
   {
@@ -98,6 +102,7 @@ function resetBobbinObjects() {
   expectedSeamStep = 0;
   spoolRemaining = 10;
   spotlightAngle = 0;
+  windAnimTimer = 0;
   thermalHazard = { phase: "idle", timer: 0 };
   cracks =
     currentLevel === 2
@@ -234,6 +239,9 @@ function update(dt) {
   if (feedback.timer > 0) {
     feedback.timer -= dt;
   }
+  if (windAnimTimer > 0) {
+    windAnimTimer = Math.max(0, windAnimTimer - dt);
+  }
 
   if (currentLevel === 2) {
     spotlightAngle += dt * 0.75;
@@ -285,7 +293,7 @@ function drawKilnScene() {
   ctx.fill();
 
   // Kiln firebox arch with warm ember glow
-  const glow = 0.65 + 0.2 * Math.sin(sceneTime * 3);
+  const glow = prefersReducedMotion ? 0.75 : 0.65 + 0.2 * Math.sin(sceneTime * 3);
   ctx.fillStyle = `rgba(251, 146, 60, ${glow})`;
   ctx.beginPath();
   ctx.arc(kilnX + kilnW / 2, kilnY + kilnH - 42, 28, Math.PI, 0);
@@ -326,14 +334,18 @@ function drawKilnScene() {
   ctx.quadraticCurveTo(canvas.width / 2, canvas.height - 260, bobX - 16, bobTopY + 26 + seamOffset);
   ctx.stroke();
 
-  // Draw wound seam rings on spindle
+  // Draw wound seam rings on spindle (with winding animation)
+  const animScale =
+    !prefersReducedMotion && windAnimTimer > 0
+      ? 1 + 0.18 * Math.sin((windAnimTimer / 0.35) * Math.PI)
+      : 1;
   ctx.strokeStyle = "#e0f2fe";
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 2 * animScale;
   for (let s = 0; s < threadSeamIndex; s++) {
     const sy = bobTopY + 26 + (s / MAX_SEAMS) * 56;
     ctx.beginPath();
-    ctx.moveTo(bobX - 18, sy);
-    ctx.lineTo(bobX + 18, sy);
+    ctx.moveTo(bobX - 18 * animScale, sy);
+    ctx.lineTo(bobX + 18 * animScale, sy);
     ctx.stroke();
   }
 }
@@ -610,6 +622,7 @@ function windThread(targetId = LEVEL_1_SEAM_ORDER[expectedSeamStep]) {
   spoolRemaining -= 1;
   expectedSeamStep += 1;
   threadSeamIndex = Math.min(MAX_SEAMS, threadSeamIndex + 1);
+  windAnimTimer = prefersReducedMotion ? 0 : 0.35;
   score += 150;
   updateHUD();
   feedback = {
