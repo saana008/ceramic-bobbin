@@ -3,6 +3,7 @@ const ctx = canvas.getContext("2d");
 const startBtn = document.getElementById("startBtn");
 const retryBtn = document.getElementById("retryBtn");
 const level2Btn = document.getElementById("level2Btn");
+const muteBtn = document.getElementById("muteBtn");
 const overlay = document.getElementById("overlay");
 const scoreEl = document.getElementById("score");
 const comboEl = document.getElementById("combo");
@@ -117,8 +118,10 @@ function resetBobbinObjects() {
 resetBobbinObjects();
 
 let audioCtx = null;
+let isMuted = false;
 
-function playTone(freq, duration = 0.08) {
+function playTone(freq, duration = 0.08, type = "sine") {
+  if (isMuted) return;
   if (!audioCtx) {
     const AudioContext = window.AudioContext || window.webkitAudioContext;
     if (AudioContext) {
@@ -131,7 +134,7 @@ function playTone(freq, duration = 0.08) {
   }
   const osc = audioCtx.createOscillator();
   const gain = audioCtx.createGain();
-  osc.type = "sine";
+  osc.type = type;
   osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
   gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
   gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
@@ -139,6 +142,20 @@ function playTone(freq, duration = 0.08) {
   gain.connect(audioCtx.destination);
   osc.start();
   osc.stop(audioCtx.currentTime + duration);
+}
+
+function playCue(cueType) {
+  if (isMuted) return;
+  if (cueType === "valid") {
+    playTone(520, 0.07, "sine");
+    setTimeout(() => playTone(680, 0.09, "sine"), 65);
+  } else if (cueType === "warning") {
+    playTone(220, 0.12, "triangle");
+  } else if (cueType === "complete") {
+    playTone(523, 0.09, "sine");
+    setTimeout(() => playTone(659, 0.09, "sine"), 80);
+    setTimeout(() => playTone(784, 0.16, "sine"), 160);
+  }
 }
 
 function getCanvasCoords(clientX, clientY) {
@@ -493,6 +510,12 @@ function startGame() {
 
 startBtn.addEventListener("click", startGame);
 retryBtn.addEventListener("click", startGame);
+if (muteBtn) {
+  muteBtn.addEventListener("click", () => {
+    isMuted = !isMuted;
+    muteBtn.textContent = isMuted ? "Sound: OFF" : "Sound: ON";
+  });
+}
 if (level2Btn) {
   level2Btn.addEventListener("click", () => {
     currentLevel = currentLevel === 1 ? 2 : 1;
@@ -530,7 +553,7 @@ function finishAttempt(won, title, reason) {
     color: won ? "#22c55e" : "#ef4444",
     timer: 1.5,
   };
-  playTone(won ? 660 : 210, 0.14);
+  playCue(won ? "complete" : "warning");
   draw();
 }
 
@@ -687,6 +710,10 @@ window.addEventListener("blur", clearInputs);
 
 window.addEventListener("keydown", (e) => {
   const key = e.key.toLowerCase();
+  if (key === "m" && !e.repeat && muteBtn) {
+    muteBtn.click();
+    return;
+  }
   if (key === "r" && !e.repeat) {
     startGame();
     return;
