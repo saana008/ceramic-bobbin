@@ -342,12 +342,17 @@ function draw() {
     ctx.fill();
   }
 
-  // Feedback text
-  if (feedback.timer > 0) {
+  // Feedback text (success / failure reason)
+  if (feedback.timer > 0 || isLevelComplete) {
     ctx.fillStyle = feedback.color;
     ctx.font = "bold 26px system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.fillText(feedback.text, canvas.width / 2, HIT_LINE_Y - 48);
+    if (feedback.reason) {
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "500 15px system-ui, sans-serif";
+      ctx.fillText(feedback.reason, canvas.width / 2, HIT_LINE_Y - 22);
+    }
   }
 
   // Level 1 Spool & Seam-Order HUD on canvas
@@ -410,21 +415,42 @@ function hitTestBobbinObject(x, y) {
 function windThread(targetId = LEVEL_1_SEAM_ORDER[expectedSeamStep]) {
   hasInteracted = true;
   if (spoolRemaining <= 0) {
-    feedback = { text: "OUT OF SPOOL", color: "#ef4444", timer: 0.8 };
-    playTone(220, 0.1);
-    if (!isRunning) draw();
+    feedback = {
+      text: "LEVEL 1 FAILED",
+      reason: "Out of spool before completing all seams. Press R or Retry.",
+      color: "#ef4444",
+      timer: 1.5,
+    };
+    isLevelComplete = true;
+    isRunning = false;
+    if (animationId) {
+      cancelAnimationFrame(animationId);
+      animationId = null;
+    }
+    playTone(220, 0.12);
+    draw();
     return false;
   }
 
   const expectedId = LEVEL_1_SEAM_ORDER[expectedSeamStep];
   if (expectedSeamStep >= LEVEL_1_SEAM_ORDER.length) {
-    feedback = { text: "LEVEL 1 COMPLETE!", color: "#22c55e", timer: 0.8 };
+    feedback = {
+      text: "LEVEL 1 COMPLETE!",
+      reason: `All ${LEVEL_1_SEAM_ORDER.length} seams wound in order! Press R or Retry.`,
+      color: "#22c55e",
+      timer: 1.5,
+    };
     if (!isRunning) draw();
     return false;
   }
 
   if (targetId !== expectedId) {
-    feedback = { text: "WRONG SEAM ORDER", color: "#f59e0b", timer: 0.8 };
+    feedback = {
+      text: "WRONG SEAM ORDER",
+      reason: `Expected "${expectedId}" next.`,
+      color: "#f59e0b",
+      timer: 1.0,
+    };
     playTone(240, 0.1);
     if (!isRunning) draw();
     return false;
@@ -441,8 +467,12 @@ function windThread(targetId = LEVEL_1_SEAM_ORDER[expectedSeamStep]) {
       expectedSeamStep === LEVEL_1_SEAM_ORDER.length
         ? "LEVEL 1 COMPLETE!"
         : `LEGAL MOVE! SEAM ${expectedSeamStep}/${LEVEL_1_SEAM_ORDER.length}`,
+    reason:
+      expectedSeamStep === LEVEL_1_SEAM_ORDER.length
+        ? `All ${LEVEL_1_SEAM_ORDER.length} seams wound with ${spoolRemaining} spool left! Press R or Retry.`
+        : "",
     color: "#22c55e",
-    timer: 0.9,
+    timer: 1.2,
   };
   playTone(540 + expectedSeamStep * 60, 0.08);
   if (expectedSeamStep === LEVEL_1_SEAM_ORDER.length) {
@@ -484,12 +514,16 @@ window.addEventListener("pointerup", clearInputs);
 window.addEventListener("blur", clearInputs);
 
 window.addEventListener("keydown", (e) => {
+  const key = e.key.toLowerCase();
+  if (key === "r" && !e.repeat) {
+    startGame();
+    return;
+  }
   if (e.code === "Space" && !e.repeat) {
     e.preventDefault();
     windThread();
     return;
   }
-  const key = e.key.toLowerCase();
   const lane = KEYS.indexOf(key);
   if (lane !== -1 && !e.repeat) {
     keyStates[lane] = true;
@@ -501,7 +535,6 @@ window.addEventListener("keydown", (e) => {
 });
 
 window.addEventListener("keyup", (e) => {
-  const key = e.key.toLowerCase();
   const lane = KEYS.indexOf(key);
   if (lane !== -1) {
     keyStates[lane] = false;
