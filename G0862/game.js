@@ -41,6 +41,7 @@ let expectedSeamStep = 0;
 let spoolRemaining = 10;
 let spotlightAngle = 0;
 let cracks = [];
+let thermalHazard = { phase: "idle", timer: 0 };
 
 const INITIAL_BOBBIN_OBJECTS = [
   {
@@ -97,6 +98,7 @@ function resetBobbinObjects() {
   expectedSeamStep = 0;
   spoolRemaining = 10;
   spotlightAngle = 0;
+  thermalHazard = { phase: "idle", timer: 0 };
   cracks =
     currentLevel === 2
       ? [
@@ -241,6 +243,18 @@ function update(dt) {
       if (c.x < 40 || c.x > canvas.width - 40) c.vx *= -1;
       if (c.y < 60 || c.y > canvas.height - 60) c.vy *= -1;
     }
+  }
+
+  // Timed thermal crack hazard state machine
+  thermalHazard.timer += dt;
+  if (thermalHazard.phase === "idle" && thermalHazard.timer >= 5.0) {
+    thermalHazard = { phase: "warning", timer: 0 };
+  } else if (thermalHazard.phase === "warning" && thermalHazard.timer >= 2.0) {
+    thermalHazard = { phase: "active", timer: 0 };
+  } else if (thermalHazard.phase === "active" && thermalHazard.timer >= 2.5) {
+    thermalHazard = { phase: "recovery", timer: 0 };
+  } else if (thermalHazard.phase === "recovery" && thermalHazard.timer >= 2.0) {
+    thermalHazard = { phase: "idle", timer: 0 };
   }
 }
 
@@ -405,6 +419,27 @@ function draw() {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
 
+  // Thermal crack hazard visual indicator
+  if (thermalHazard.phase !== "idle") {
+    const phaseColors = {
+      warning: "rgba(245, 158, 11, 0.22)",
+      active: "rgba(239, 68, 68, 0.28)",
+      recovery: "rgba(56, 189, 248, 0.16)",
+    };
+    const phaseLabels = {
+      warning: "THERMAL CRACK WARNING",
+      active: "THERMAL CRACK ACTIVE — DO NOT WIND!",
+      recovery: "THERMAL RECOVERY...",
+    };
+    ctx.fillStyle = phaseColors[thermalHazard.phase];
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "bold 14px system-ui, sans-serif";
+    ctx.textAlign = "right";
+    ctx.fillText(phaseLabels[thermalHazard.phase], canvas.width - 16, 26);
+  }
+
   // Level Spool & Seam-Order HUD on canvas
   const nextSeam =
     expectedSeamStep < LEVEL_1_SEAM_ORDER.length
@@ -509,6 +544,18 @@ function windThread(targetId = LEVEL_1_SEAM_ORDER[expectedSeamStep]) {
       timer: 1.0,
     };
     playTone(240, 0.1);
+    if (!isRunning) draw();
+    return false;
+  }
+
+  if (thermalHazard.phase === "active") {
+    feedback = {
+      text: "THERMAL HAZARD ACTIVE",
+      reason: "Wait for the recovery phase before winding!",
+      color: "#ef4444",
+      timer: 1.0,
+    };
+    playTone(190, 0.12);
     if (!isRunning) draw();
     return false;
   }
