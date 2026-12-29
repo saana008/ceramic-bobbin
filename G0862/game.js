@@ -718,6 +718,10 @@ window.addEventListener("keydown", (e) => {
     startGame();
     return;
   }
+  if (e.code === "Enter" && !e.repeat && (isLevelComplete || !isRunning)) {
+    startGame();
+    return;
+  }
   if (e.code === "Space" && !e.repeat) {
     e.preventDefault();
     if (!isLevelComplete) {
